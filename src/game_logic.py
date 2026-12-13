@@ -70,7 +70,7 @@ class GameEngine:
             # Критическая неудача (1 на d21)
             dmg_to_enemy = 0
             dmg_to_player = int(enemy_damage * 1.5)
-            status = "КРИТИЧЕСКАЯ НЕУДАЧА (1 на d21)! Вы промахнулись!"
+            status = "КРИТИЧЕСКАЯ НЕУДАЧА! Вы промахнулись!"
         elif effective_clicks <= 70:
             # Слабый удар
             dmg_to_enemy = int((5 + self.extra_damage_bonus) * char["crit_damage_mult"])
@@ -86,7 +86,7 @@ class GameEngine:
             # Критическая удача (21 на d21)
             dmg_to_enemy = int((22 + self.extra_damage_bonus) * char["crit_damage_mult"])
             dmg_to_player = 0
-            status = "КРИТИЧЕСКАЯ УДАЧА (21 на d21)! Враг оглушен и пропускает ход!"
+            status = "КРИТИЧЕСКАЯ УДАЧА! Враг оглушен и пропускает ход!"
 
         self.hp = max(0, self.hp - dmg_to_player)
         return {
