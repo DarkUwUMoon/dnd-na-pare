@@ -15,11 +15,14 @@ from story_data.finale import PROLOGUE, DIRECTOR_BOSS
 from story_data.girl_story import GIRL_STORY
 from story_data.forest_boy_story import FOREST_BOY_STORY
 from story_data.biowolf_story import BIOWOLF_STORY
+from story_data.bodybuilders_story import BODYBUILDERS_STORY
+
 
 STORIES = {
     "girl": GIRL_STORY,
     "forest_boy": FOREST_BOY_STORY,
     "biowolf": BIOWOLF_STORY,
+    "bodybuilders": BODYBUILDERS_STORY,
 }
 
 class DnDGameApp:
@@ -62,33 +65,34 @@ class DnDGameApp:
         for k in ("i", "I", "ш", "Ш"):
             self.root.bind(k, lambda e: self.open_inventory())
 
-        # Полноэкранный слой для фонового арта визуальной новеллы
+        # Полноэкранный слой для фонового арта 
         self.bg_label = tk.Label(self.root, bg="#161822", bd=0)
         self.bg_label.place(x=0, y=0, width=self.screen_w, height=self.screen_h)
 
-        # Поверх фона размещаем интерфейс (прозрачность имитируется компактными панелями)
+        # Поверх фона интерфейс
         self.main_frame = tk.Frame(self.root, bg="#161822")
         self.main_frame.pack(fill="both", expand=True)
 
         self.show_prologue()
 
     def set_scene_background(self, bg_image_name: str | None, fallback_color: str = "#161822"):
-     """Ставит полноэкранный фон визуальной новеллы или цветную заливку, если файл не найден."""
-     photo = self.assets.get_background(bg_image_name, self.screen_w, self.screen_h)
-     if photo:
-         self.main_frame.pack_forget()
-         self.bg_label.configure(image=photo, bg=fallback_color)
-         self.bg_label.image = photo
-         self.bg_label.place(x=0, y=0, width=self.screen_w, height=self.screen_h)
-         self.bg_label.lift()
-     else:
-         self.bg_label.place_forget()
-         self.bg_label.configure(image="", bg=fallback_color)
-         self.bg_label.image = None
-         self.root.configure(bg=fallback_color)
-         self.main_frame.configure(bg=fallback_color)
-         self.main_frame.pack(fill="both", expand=True, padx=50, pady=30)
-         self.main_frame.lift()
+        """Ставит полноэкранный фон визуальной новеллы или цветную заливку, если файл не найден."""
+        self.current_bg_name = bg_image_name
+        photo = self.assets.get_background(bg_image_name, self.screen_w, self.screen_h)
+        if photo:
+            self.main_frame.pack_forget()
+            self.bg_label.configure(image=photo, bg=fallback_color)
+            self.bg_label.image = photo
+            self.bg_label.place(x=0, y=0, width=self.screen_w, height=self.screen_h)
+            self.bg_label.lift()
+        else:
+            self.bg_label.place_forget()
+            self.bg_label.configure(image="", bg=fallback_color)
+            self.bg_label.image = None
+            self.root.configure(bg=fallback_color)
+            self.main_frame.configure(bg=fallback_color)
+            self.main_frame.pack(fill="both", expand=True, padx=50, pady=30)
+            self.main_frame.lift()
 
     def clear_vn_widgets(self):
         """Очищает все виджеты визуальной новеллы поверх bg_label и внутри main_frame."""
@@ -98,18 +102,25 @@ class DnDGameApp:
             w.destroy()
         self.key_actions.clear()
 
+    def _dim_widgets_recursive(self, parent, color: str):
+        """Плавно меняет цвет текста у всех вложенных кнопок и надписей."""
+        for w in parent.winfo_children():
+            try:
+                w.configure(fg=color)
+            except tk.TclError:
+                pass
+            self._dim_widgets_recursive(w, color)
+
     def transition_to(self, callback, new_bg="#161822"):
         if self.is_transitioning:
             return
         self.is_transitioning = True
         self.key_actions.clear()
-        self.root.after(180, lambda: self._finish_transition(callback))
-
-    def _finish_transition(self, callback):
         callback()
         self.is_transitioning = False
 
     def trigger_key(self, key: str):
+
         if not self.is_transitioning and key in self.key_actions:
             self.key_actions[key]()
 
@@ -127,7 +138,7 @@ class DnDGameApp:
         except Exception:
             pass
 
-    # --- 1. ПРОЛОГ (В ФОРМАТЕ ВИЗУАЛЬНОЙ НОВЕЛЛЫ) ---
+    # 1. ПРОЛОГ
     def show_prologue(self):
         self.mode = "prologue"
         self.clear_vn_widgets()
@@ -188,7 +199,7 @@ class DnDGameApp:
             command=lambda: self.transition_to(self.show_prologue)
         ).pack(pady=30)
 
-    # --- 2. ГЛАВНОЕ МЕНЮ ---
+    # 2. ГЛАВНОЕ МЕНЮ 
     def show_main_menu(self):
         self.mode = "menu"
         self.clear_vn_widgets()
@@ -215,6 +226,7 @@ class DnDGameApp:
             ("Новая партия", lambda: self.transition_to(self.show_char_creation)),
             ("Продолжить (из PostgreSQL)", self.continue_saved_game),
             ("Зал Славы и Ачивки", lambda: self.transition_to(self.show_achievements_screen)),
+            ("Авторы и титры", lambda: self.transition_to(self.show_credits_screen)),
             ("Выход (Esc)", self.on_escape),
         ]
         for label, cmd in menu_items:
@@ -290,7 +302,56 @@ class DnDGameApp:
             command=lambda: self.transition_to(self.show_main_menu)
         ).pack(pady=15)
 
-# --- 3. СОЗДАНИЕ ПЕРСОНАЖА (0 -> 10 ОЧКОВ) ---
+    def show_credits_screen(self):
+        self.clear_vn_widgets()
+        bg = "#161822"
+        self.set_scene_background(None, bg)
+
+        tk.Label(
+            self.main_frame, text="🎬 НАД ИГРОЙ РАБОТАЛИ (ПОКА ШЛА ПАРА) 🎬",
+            font=("Segoe UI", 24, "bold"), fg="#f5c542", bg=bg
+        ).pack(pady=(20, 25))
+
+        credits_data = [
+            (
+                "🦆 DarkMoon — Та самая Утка (Добрый, позитивный и совсем не агрессивный Босс, Главный по коду, Архитектор фонов и иконок)",
+                "Написала код на голом энтузиазме и любви к хлебушку, наВАЙБкодила 49 локаций и весь лут (кроме оружия, у нее же лапки) "
+                "и лично заложила свой характер в утиный клюв. Уровень угрозы: SSQ (Super Sonic Quack)."
+            ),
+            (
+                "⚔️ Шамазавр — Охотник на дедлайны и Художник персонажей",
+                "Рисовал героев с таким же стильным пафосом, с каким Данте ест пиццу под градом пуль. "
+                "Его стилус заряжен демонической энергией Devil Trigger, а в голове вечно играет «Bury the Light»."
+            ),
+            (
+                "🍅 ezhurniy — Повелительница ленты рекомендаций TikTok и Художница персонажей",
+                "Вдохновлялась лучшими шедеврами из ТикТока под автора и звук «@cvtxexe» и «первый скилл», а также наглядно опровергает доброту босса своим «67». "
+                "Рисует арты с вайбом абсолютного недоумения, после которых хочется сказать только одно: «Absolute Cinema»."
+            ),
+
+        ]
+
+        for role_title, funny_desc in credits_data:
+            card = tk.Frame(self.main_frame, bg="#1e2230", highlightbackground="#3b415c", highlightthickness=1, padx=25, pady=15)
+            card.pack(fill="x", padx=80, pady=10)
+
+            tk.Label(
+                card, text=role_title,
+                font=("Segoe UI", 14, "bold"), fg="#52e396", bg="#1e2230", anchor="w"
+            ).pack(fill="x", pady=(0, 6))
+
+            tk.Label(
+                card, text=funny_desc,
+                font=("Segoe UI", 12), fg="#e6e9f0", bg="#1e2230", wraplength=1050, justify="left", anchor="w"
+            ).pack(fill="x")
+
+        tk.Button(
+            self.main_frame, text="← Назад в меню", font=("Segoe UI", 13, "bold"),
+            bg="#2c3142", fg="#ffffff", padx=25, pady=10, cursor="hand2",
+            command=lambda: self.transition_to(self.show_main_menu)
+        ).pack(pady=25)
+
+# 3. СОЗДАНИЕ ПЕРСОНАЖА (0 -> 10 ОЧКОВ) 
     def show_char_creation(self):
         self.mode = "create"
         self.clear_vn_widgets()
@@ -298,7 +359,7 @@ class DnDGameApp:
         self.set_scene_background(None, bg)
 
         tk.Label(
-            self.main_frame, text="Выберите героя и распределите 10 очков навыков (с нуля)",
+            self.main_frame, text="Выберите героя и распределите 10 очков навыков",
             font=("Segoe UI", 22, "bold"), fg="#f5c542", bg=bg
         ).pack(pady=(10, 15))
 
@@ -405,7 +466,7 @@ class DnDGameApp:
         except Exception:
             pass
 
-    # --- 4. ВЕРХНЯЯ ПАНЕЛЬ СТАТОВ И РЮКЗАК-СЕТКА ---
+    # 4. ВЕРХНЯЯ ПАНЕЛЬ СТАТОВ И РЮКЗАК-СЕТКА 
     def render_hud(self, container):
         hud = tk.Frame(container, bg="#11131c", highlightbackground="#3b415c", highlightthickness=1, padx=20, pady=10)
         if self.bg_label.image:
@@ -545,7 +606,7 @@ class DnDGameApp:
         self.save_progress()
         self.transition_to(self.render_story_node)
 
-    # --- 6. СЛОЖНЫЙ ТРЮК (ТАПАЛКА НА 7 СЕКУНД) ---
+    # 6. СЛОЖНЫЙ ТРЮК (ТАПАЛКА НА 7 СЕКУНД)
     def start_trick_tap(self, opt: dict):
         self.mode = "trick"
         self.trick_data = opt
@@ -579,7 +640,7 @@ class DnDGameApp:
 
         self.tick_tap_timer()
 
-    # --- 7. ПОШАГОВЫЙ БОЙ (ТАПАЛКА РАУНДАМИ ПО 10 СЕК) ---
+    #  7. ПОШАГОВЫЙ БОЙ (ТАПАЛКА РАУНД 10 СЕК) 
     def start_combat(self, enemy: dict, next_node: str, is_director: bool = False, bg_image: str | None = None):
         self.combat_enemy = enemy
         self.combat_enemy["max_hp"] = enemy["hp"]
@@ -699,7 +760,7 @@ class DnDGameApp:
                 messagebox.showinfo("Рюкзак", msg)
             self.start_combat_round()
             
-# --- 8. ШАГ 10: ВНЕЗАПНОЕ ПОЯВЛЕНИЕ ДИРЕКТОРА ---
+# 8. ШАГ 10: ВНЕЗАПНОЕ ПОЯВЛЕНИЕ ДИРЕКТОРА
     def start_director_finale(self):
         self.clear_vn_widgets()
         bg = "#290f14"
@@ -730,7 +791,7 @@ class DnDGameApp:
             command=lambda: self.start_combat(boss_enemy, "", is_director=True, bg_image=boss_img)
         ).pack(pady=15)
 
-    # --- 9. ЭКРАН КОНЦОВКИ ---
+    # 9. ЭКРАН КОНЦОВКИ
     def finish_game(self, title: str, ach_code: str, description: str):
         self.mode = "endgame"
         self.clear_vn_widgets()

@@ -1,7 +1,7 @@
 import os
 import tkinter as tk
 from tkinter import messagebox
-from PIL import Image, ImageTk
+from PIL import Image, ImageTk, ImageEnhance
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BG_DIR = os.path.join(BASE_DIR, "assets", "backgrounds")
@@ -29,6 +29,18 @@ class AssetLoader:
         if key not in self._bg_cache:
             img = Image.open(path).resize((width, height), Image.Resampling.LANCZOS)
             self._bg_cache[key] = ImageTk.PhotoImage(img)
+        return self._bg_cache[key]
+
+    def get_faded_background(self, bg_name: str | None, width: int, height: int, factor: float):
+        """Возвращает затемнённую копию фона (factor от 1.0 до 0.0) для плавного перехода."""
+        path = self._find_file(BG_DIR, bg_name)
+        if not path:
+            return None
+        key = (path, width, height, round(factor, 2))
+        if key not in self._bg_cache:
+            img = Image.open(path).resize((width, height), Image.Resampling.LANCZOS)
+            dark_img = ImageEnhance.Brightness(img).enhance(factor)
+            self._bg_cache[key] = ImageTk.PhotoImage(dark_img)
         return self._bg_cache[key]
 
     def get_icon(self, icon_name: str | None, size: int = 84):

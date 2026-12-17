@@ -16,7 +16,7 @@ class GameEngine:
         self.mp = mp_pts * 2 + char["bonus_mp"]
         self.luck = luck_pts + char["bonus_luck"]
 
-        self.potions = 1  # Стартовая хилка в кармане
+        self.potions = 1  # Стартовая хилка
         self.inventory = [
             {
                 "name": f"Оружие: {self.weapon}",
