@@ -3,6 +3,7 @@ CHARACTERS = {
         "id": "girl",
         "name": "Вредная девочка",
         "weapon": "Отравленная указка",
+        "weapon_icon": "00_pointer",
         "passive_desc": "+1 к Мане каждый шаг; +2 к урону при 71+ кликах в бою.",
         "bonus_hp": 0,
         "bonus_mp": 0,
@@ -17,6 +18,7 @@ CHARACTERS = {
         "id": "forest_boy",
         "name": "Мальчик из леса",
         "weapon": "Рогатка из орешника",
+        "weapon_icon": "00_slingshot",
         "passive_desc": "+1 ко всем броскам кубика d21 (+3 на скрытных/дальних действиях).",
         "bonus_hp": 0,
         "bonus_mp": 0,
@@ -31,6 +33,7 @@ CHARACTERS = {
         "id": "biowolf",
         "name": "Биоволк",
         "weapon": "Титановые когти",
+        "weapon_icon": "00_claws",
         "passive_desc": "+5 к максимальному HP; +15% к урону в боевой тапалке.",
         "bonus_hp": 5,
         "bonus_mp": 0,
@@ -41,6 +44,7 @@ CHARACTERS = {
         "crit_damage_mult": 1.15,
         "dice_bonus": 0,
     },
+
     "bodybuilders": {
         "id": "bodybuilders",
         "name": "3 супер качка",

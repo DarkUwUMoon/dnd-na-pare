@@ -1,6 +1,6 @@
 import random
 from story_data.characters import CHARACTERS
-from story_data.loot_pool import POTION_NAMES, DEFAULT_FUNNY_LOOT, HEAL_AMOUNT
+from story_data.loot_pool import CHARACTER_POTIONS, DEFAULT_FUNNY_LOOT, HEAL_AMOUNT
 
 
 class GameEngine:
@@ -18,7 +18,11 @@ class GameEngine:
 
         self.potions = 1  # Стартовая хилка в кармане
         self.inventory = [
-            {"name": f"Оружие: {self.weapon}", "desc": char["passive_desc"]}
+            {
+                "name": f"Оружие: {self.weapon}",
+                "desc": char["passive_desc"],
+                "icon": char.get("weapon_icon"),
+            }
         ]
         self.choices_history = []
         self.max_clicks_record = 0
@@ -97,7 +101,7 @@ class GameEngine:
         }
 
     def generate_loot(self, custom_loot_pool=None):
-        """Выдает 100% юморной трофей + 35% (+ удача) шанс на хилку."""
+        """Выдает 100% юморной трофей + 35% (+ удача) шанс на индивидуальную хилку героя."""
         pool = custom_loot_pool if custom_loot_pool else DEFAULT_FUNNY_LOOT
         item = random.choice(pool)
         self.inventory.append(item)
@@ -107,7 +111,8 @@ class GameEngine:
         potion_name = None
         if got_potion:
             self.potions += 1
-            potion_name = random.choice(POTION_NAMES)
+            potion_data = CHARACTER_POTIONS.get(self.char_id)
+            potion_name = potion_data["name"] if potion_data else "Лечебное зелье"
 
         return {"item": item, "got_potion": got_potion, "potion_name": potion_name}
 

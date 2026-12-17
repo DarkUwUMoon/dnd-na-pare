@@ -1,1 +1,160 @@
+import os
+import tkinter as tk
+from tkinter import messagebox
+from PIL import Image, ImageTk
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BG_DIR = os.path.join(BASE_DIR, "assets", "backgrounds")
+ITEMS_DIR = os.path.join(BASE_DIR, "assets", "items")
+
+class AssetLoader:
+    def __init__(self):
+        self._bg_cache = {}
+        self._icon_cache = {}
+
+    def _find_file(self, folder: str, name: str | None) -> str | None:
+        if not name or not os.path.exists(folder):
+            return None
+        for ext in ("", ".png", ".jpg", ".jpeg", ".webp"):
+            candidate = os.path.join(folder, f"{name}{ext}")
+            if os.path.isfile(candidate):
+                return candidate
+        return None
+
+    def get_background(self, bg_name: str | None, width: int, height: int):
+        path = self._find_file(BG_DIR, bg_name)
+        if not path:
+            return None
+        key = (path, width, height)
+        if key not in self._bg_cache:
+            img = Image.open(path).resize((width, height), Image.Resampling.LANCZOS)
+            self._bg_cache[key] = ImageTk.PhotoImage(img)
+        return self._bg_cache[key]
+
+    def get_icon(self, icon_name: str | None, size: int = 84):
+        path = self._find_file(ITEMS_DIR, icon_name)
+        if not path:
+            return None
+        key = (path, size)
+        if key not in self._icon_cache:
+            img = Image.open(path).resize((size, size), Image.Resampling.LANCZOS)
+            self._icon_cache[key] = ImageTk.PhotoImage(img)
+        return self._icon_cache[key]
+
+
+class ToolTip:
+    """Всплывающее описание при наведении курсора на слот рюкзака."""
+    def __init__(self, widget, title: str, desc: str):
+        self.widget = widget
+        self.title = title
+        self.desc = desc
+        self.tip_win = None
+        widget.bind("<Enter>", self.show)
+        widget.bind("<Leave>", self.hide)
+
+    def show(self, event=None):
+        if self.tip_win:
+            return
+        x = self.widget.winfo_rootx() + 20
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 8
+        self.tip_win = tw = tk.Toplevel(self.widget)
+        tw.wm_overrideredirect(True)
+        tw.wm_geometry(f"+{x}+{y}")
+        tw.configure(bg="#f5c542", padx=2, pady=2)
+
+        box = tk.Frame(tw, bg="#141722", padx=12, pady=8)
+        box.pack()
+        tk.Label(box, text=self.title, font=("Segoe UI", 11, "bold"), fg="#f5c542", bg="#141722", anchor="w").pack(fill="x")
+        tk.Label(box, text=self.desc, font=("Segoe UI", 10), fg="#e6e9f0", bg="#141722", wraplength=320, justify="left").pack(fill="x", pady=(4, 0))
+
+    def hide(self, event=None):
+        if self.tip_win:
+            self.tip_win.destroy()
+            self.tip_win = None
+
+
+def open_backpack_modal(parent_root, engine, assets: AssetLoader, potion_info: dict, on_heal_callback):
+    """Открывает окно рюкзака в виде сетки слотов 4x3 с наведением."""
+    win = tk.Toplevel(parent_root)
+    win.title("Рюкзак приключенца")
+    win.geometry("580x560")
+    win.configure(bg="#181b26")
+    win.transient(parent_root)
+    win.grab_set()
+
+    tk.Label(win, text="🎒 РЮКЗАК ПРИКЛЮЧЕНЦА", font=("Segoe UI", 18, "bold"), fg="#f5c542", bg="#181b26").pack(pady=(15, 5))
+    tk.Label(win, text="Наведите курсор на ячейку, чтобы прочитать описание предмета", font=("Segoe UI", 10), fg="#9aa1b3", bg="#181b26").pack(pady=(0, 10))
+
+    hp_lbl = tk.Label(
+        win,
+        text=f"❤️ Здоровье: {engine.hp}/{engine.max_hp}   |   🧪 Хилки: {engine.potions} шт.",
+        font=("Segoe UI", 13, "bold"), fg="#52e396", bg="#181b26"
+    )
+    hp_lbl.pack(pady=5)
+
+    # Собираем список всех слотов для отображения в сетке (макс 12 ячеек 4x3)
+    slots_data = []
+    # 1. Если есть хилки — ставим первой ячейкой с количеством
+    if engine.potions > 0:
+        slots_data.append({
+            "name": f"{potion_info['name']} (×{engine.potions})",
+            "desc": f"{potion_info['desc']}\n\n[Нажмите кнопку ниже, чтобы выпить и восстановить +12 HP]",
+            "icon": potion_info.get("icon"),
+            "short": f"Хилка ×{engine.potions}",
+        })
+    # 2. Оружие и все найденные трофеи
+    for it in engine.inventory:
+        slots_data.append({
+            "name": it["name"],
+            "desc": it["desc"],
+            "icon": it.get("icon"),
+            "short": it["name"][:12] + ("…" if len(it["name"]) > 12 else ""),
+        })
+
+    grid_frame = tk.Frame(win, bg="#11131c", padx=15, pady=15)
+    grid_frame.pack(pady=10)
+
+    win._icon_refs = []  # удерживаем ссылки на картинки от сборки мусора
+
+    for idx in range(12):
+        r, c = divmod(idx, 4)
+        cell = tk.Frame(grid_frame, width=110, height=110, bg="#232738", highlightbackground="#3b415c", highlightthickness=2)
+        cell.grid(row=r, column=c, padx=8, pady=8)
+        cell.grid_propagate(False)
+
+        if idx < len(slots_data):
+            item = slots_data[idx]
+            photo = assets.get_icon(item["icon"], size=74)
+            if photo:
+                win._icon_refs.append(photo)
+                lbl = tk.Label(cell, image=photo, bg="#232738", cursor="hand2")
+                lbl.pack(expand=True)
+            else:
+                lbl = tk.Label(cell, text=item["short"], font=("Segoe UI", 9, "bold"), fg="#f5c542", bg="#232738", wraplength=95)
+                lbl.pack(expand=True)
+            ToolTip(cell, item["name"], item["desc"])
+            ToolTip(lbl, item["name"], item["desc"])
+        else:
+            tk.Label(cell, text="Пусто", font=("Segoe UI", 9), fg="#4c526e", bg="#232738").pack(expand=True)
+
+    def heal_action():
+        ok, msg = engine.use_potion()
+        messagebox.showinfo("Зелье лечения", msg, parent=win)
+        if ok:
+            on_heal_callback()
+            win.destroy()
+            open_backpack_modal(parent_root, engine, assets, potion_info, on_heal_callback)
+
+    btn_row = tk.Frame(win, bg="#181b26")
+    btn_row.pack(pady=12)
+
+    tk.Button(
+        btn_row, text="🧪 Использовать хилку (+12 HP)", font=("Segoe UI", 12, "bold"),
+        bg="#2d7a4d", fg="#ffffff", padx=15, pady=8, cursor="hand2", command=heal_action
+    ).pack(side="left", padx=10)
+
+    tk.Button(
+        btn_row, text="Закрыть", font=("Segoe UI", 12),
+        bg="#2c3142", fg="#ffffff", padx=18, pady=8, cursor="hand2", command=win.destroy
+    ).pack(side="left", padx=10)
 
