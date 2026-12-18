@@ -36,6 +36,10 @@ class DnDGameApp:
         self.screen_h = self.root.winfo_screenheight()
         self.assets = AssetLoader()
 
+        icon_path = os.path.join(self.assets.base_dir, "assets", "app_icon.ico")
+        if os.path.exists(icon_path):
+            self.root.iconbitmap(icon_path)
+
         self.db = Database()
         try:
             self.db.init_db()

@@ -1,24 +1,39 @@
 import os
+import sys
 import tkinter as tk
 from tkinter import messagebox
 from PIL import Image, ImageTk, ImageEnhance
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def get_base_dir() -> str:
+    """Надёжно определяет корень проекта и при запуске через Python, и внутри PyInstaller .exe."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return sys._MEIPASS
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+BASE_DIR = get_base_dir()
 BG_DIR = os.path.join(BASE_DIR, "assets", "backgrounds")
 ITEMS_DIR = os.path.join(BASE_DIR, "assets", "items")
 
 class AssetLoader:
     def __init__(self):
+        self.base_dir = BASE_DIR
         self._bg_cache = {}
         self._icon_cache = {}
 
     def _find_file(self, folder: str, name: str | None) -> str | None:
         if not name or not os.path.exists(folder):
             return None
+        # 1. Точное совпадение имени
         for ext in ("", ".png", ".jpg", ".jpeg", ".webp"):
             candidate = os.path.join(folder, f"{name}{ext}")
             if os.path.isfile(candidate):
                 return candidate
+        # 2. Поиск по цифровому префиксу (например "01_", "34_")
+        prefix = name.split("_")[0] + "_" if "_" in name else None
+        if prefix and prefix[:-1].isdigit():
+            for fname in os.listdir(folder):
+                if fname.startswith(prefix) and fname.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                    return os.path.join(folder, fname)
         return None
 
     def get_background(self, bg_name: str | None, width: int, height: int):
@@ -32,7 +47,6 @@ class AssetLoader:
         return self._bg_cache[key]
 
     def get_faded_background(self, bg_name: str | None, width: int, height: int, factor: float):
-        """Возвращает затемнённую копию фона (factor от 1.0 до 0.0) для плавного перехода."""
         path = self._find_file(BG_DIR, bg_name)
         if not path:
             return None
@@ -49,7 +63,18 @@ class AssetLoader:
             return None
         key = (path, size)
         if key not in self._icon_cache:
-            img = Image.open(path).resize((size, size), Image.Resampling.LANCZOS)
+            img = Image.open(path).convert("RGBA")
+            # Автоматически делаем тёмный фон (#232738 или чёрный) прозрачным
+            pixels = img.getdata()
+            new_pixels = []
+            for r, g, b, a in pixels:
+                # Проверяем близость к #232738 (35, 39, 56) или чисто чёрному
+                if (abs(r - 35) < 18 and abs(g - 39) < 18 and abs(b - 56) < 18) or (r < 22 and g < 22 and b < 28):
+                    new_pixels.append((r, g, b, 0))
+                else:
+                    new_pixels.append((r, g, b, a))
+            img.putdata(new_pixels)
+            img = img.resize((size, size), Image.Resampling.LANCZOS)
             self._icon_cache[key] = ImageTk.PhotoImage(img)
         return self._icon_cache[key]
 
