@@ -1,3 +1,4 @@
+import time
 import sys
 import os
 import tkinter as tk
@@ -55,6 +56,8 @@ class DnDGameApp:
         self.key_actions = {}
 
         self.tap_clicks = 0
+        self.tap_clicks = 0
+        self.tap_timestamps = []
         self.tap_time_left = 0.0
         self.tap_timer_id = None
         self.combat_enemy = None
@@ -615,6 +618,7 @@ class DnDGameApp:
         self.mode = "trick"
         self.trick_data = opt
         self.tap_clicks = 0
+        self.tap_timestamps = []
         self.tap_time_left = float(opt["duration"])
         self.clear_vn_widgets()
 
@@ -656,8 +660,8 @@ class DnDGameApp:
     def start_combat_round(self):
         self.mode = "combat"
         self.tap_clicks = 0
+        self.tap_timestamps = []
         self.tap_time_left = 10.0
-        self.clear_vn_widgets()
 
         bg = "#261318" if self.is_director_fight else "#1e1626"
         self.set_scene_background(self.combat_bg_image, bg)
@@ -693,9 +697,49 @@ class DnDGameApp:
         self.tick_tap_timer()
 
     def on_tap(self, event=None):
-        if self.mode in ("combat", "trick") and self.tap_time_left > 0:
-            self.tap_clicks += 1
-            self.lbl_clicks.config(text=f"Клики: {self.tap_clicks}")
+        if self.mode not in ("combat", "trick") or self.tap_time_left <= 0:
+            return
+
+        now = time.perf_counter()
+        self.tap_timestamps.append(now)
+        self.tap_timestamps = [t for t in self.tap_timestamps if now - t <= 1.0]
+
+        if len(self.tap_timestamps) > 16:
+            self.trigger_anticheat()
+            return
+
+        self.tap_clicks += 1
+        self.lbl_clicks.config(text=f"Клики: {self.tap_clicks}")
+
+    def trigger_anticheat(self):
+        """Блокирует сторонний автокликер, обнуляет клики и штрафует героя."""
+        if self.tap_timer_id:
+            self.root.after_cancel(self.tap_timer_id)
+            self.tap_timer_id = None
+
+        prev_mode = self.mode
+        self.mode = "story"
+        self.tap_clicks = 0
+        self.tap_timestamps = []
+        self.check_and_unlock_ach("anticheat_caught")
+
+        if self.engine:
+            self.engine.hp = max(0, self.engine.hp - 10)
+
+        messagebox.showerror(
+            "🚨 ОБНАРУЖЕН АВТОКЛИКЕР! 🚨",
+            "Эй, полегче! Пальцы не могут кликать со скоростью пулемёта (>16 кл/сек).\n\n"
+            "Директор заметил читерство: все клики за раунд ОБНУЛЕНЫ, а вы получаете линейкой по рукам (-10 HP)!"
+        )
+
+        if self.engine and self.engine.hp <= 0:
+            self.finish_game("Бан за автокликер", "anticheat_caught", "Директор конфисковал вашу мышку и отчислил за читерство!")
+            return
+
+        if prev_mode == "combat":
+            self.start_combat_round()
+        elif prev_mode == "trick":
+            self.advance_to_node(self.trick_data["fail_next"])
 
     def tick_tap_timer(self):
         if self.tap_time_left > 0:
