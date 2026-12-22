@@ -22,15 +22,24 @@ class AssetLoader:
         self._icon_cache = {}
 
     def _find_file(self, folder: str, name: str | None) -> str | None:
-        if not name or not os.path.exists(folder):
+        if not name:
             return None
-        for candidate_name in (name, f"{name}_art"):
-            for ext in ("", ".png", ".jpg", ".jpeg", ".webp"):
-                candidate = os.path.join(folder, f"{candidate_name}{ext}")
-                if os.path.isfile(candidate):
-                    return candidate
+        targets = {name.lower(), f"{name}_art".lower()}
+        folders = [folder]
+        for extra in (ITEMS_DIR, CHARS_DIR):
+            if extra not in folders:
+                folders.append(extra)
+        for cur_folder in folders:
+            if not os.path.exists(cur_folder):
+                continue
+            for fname in os.listdir(cur_folder):
+                stem, ext = os.path.splitext(fname)
+                if ext.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                    continue
+                if stem.strip().lower() in targets or fname.strip().lower() in targets:
+                    return os.path.join(cur_folder, fname)
         prefix = name.split("_")[0] + "_" if "_" in name else None
-        if prefix and prefix[:-1].isdigit():
+        if prefix and prefix[:-1].isdigit() and os.path.exists(folder):
             for fname in os.listdir(folder):
                 if fname.startswith(prefix) and fname.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
                     return os.path.join(folder, fname)

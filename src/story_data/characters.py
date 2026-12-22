@@ -17,8 +17,8 @@ CHARACTERS = {
     "forest_boy": {
         "id": "forest_boy",
         "name": "Мальчик из леса",
-        "weapon": "Hazel_slingshot",
-        "weapon_icon": "00_slingshot",
+        "weapon": "Рогатка из орешника",
+        "weapon_icon": "Hazel_slingshot",
         "passive_desc": "+1 ко всем броскам кубика d21 (+3 на скрытных/дальних действиях).",
         "bonus_hp": 0,
         "bonus_mp": 0,
@@ -63,7 +63,8 @@ CHARACTERS = {
     "granny": {
         "id": "granny",
         "name": "Бабушка",
-        "weapon": "Cast_iron_rolling_pin",
+        "weapon": "Чугунная скалка",
+        "weapon_icon": "Cast_iron_rolling_pin",
         "passive_desc": "+2 к Удаче; 1 раз за партию перебрасывает «1» на кубике d21.",
         "bonus_hp": 0,
         "bonus_mp": 0,
@@ -77,7 +78,8 @@ CHARACTERS = {
     "duck": {
         "id": "duck",
         "name": "Утка",
-        "weapon": "Steel_beak",
+        "weapon": "Стальной клюв",
+        "weapon_icon": "Steel_beak",
         "passive_desc": "+1 к Удаче; крит в бою наносит на 25% больше урона.",
         "bonus_hp": 0,
         "bonus_mp": 0,
