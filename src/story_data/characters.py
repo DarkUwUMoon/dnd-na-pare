@@ -49,7 +49,7 @@ CHARACTERS = {
         "id": "bodybuilders",
         "name": "3 супер качка (Данила, Валера и Некит)",
         "weapon": "Штанга Данилы, Швабра-Катана Валеры и Протез-Вантуз Некита",
-        "weapon_icon": "00_dmc_arsenal",
+        "weapon_icon": "mop_pole_plunger",
         "passive_desc": "Каждый клик считается за 1.15; порог крита (SSS) снижен до 90 кликов, но -1 к Удаче.",
         "bonus_hp": 0,
         "bonus_mp": 0,
