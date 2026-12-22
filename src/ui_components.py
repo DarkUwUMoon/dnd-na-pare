@@ -2,7 +2,7 @@ import os
 import sys
 import tkinter as tk
 from tkinter import messagebox
-from PIL import Image, ImageTk, ImageEnhance
+from PIL import Image, ImageTk, ImageEnhance, ImageFilter
 
 def get_base_dir() -> str:
     """Надёжно определяет корень проекта и при запуске через Python, и внутри PyInstaller .exe."""
@@ -13,6 +13,7 @@ def get_base_dir() -> str:
 BASE_DIR = get_base_dir()
 BG_DIR = os.path.join(BASE_DIR, "assets", "backgrounds")
 ITEMS_DIR = os.path.join(BASE_DIR, "assets", "items")
+CHARS_DIR = os.path.join(BASE_DIR, "assets", "characters")
 
 class AssetLoader:
     def __init__(self):
@@ -23,12 +24,11 @@ class AssetLoader:
     def _find_file(self, folder: str, name: str | None) -> str | None:
         if not name or not os.path.exists(folder):
             return None
-        # 1. Точное совпадение имени
-        for ext in ("", ".png", ".jpg", ".jpeg", ".webp"):
-            candidate = os.path.join(folder, f"{name}{ext}")
-            if os.path.isfile(candidate):
-                return candidate
-        # 2. Поиск по цифровому префиксу (например "01_", "34_")
+        for candidate_name in (name, f"{name}_art"):
+            for ext in ("", ".png", ".jpg", ".jpeg", ".webp"):
+                candidate = os.path.join(folder, f"{candidate_name}{ext}")
+                if os.path.isfile(candidate):
+                    return candidate
         prefix = name.split("_")[0] + "_" if "_" in name else None
         if prefix and prefix[:-1].isdigit():
             for fname in os.listdir(folder):
@@ -57,6 +57,27 @@ class AssetLoader:
             self._bg_cache[key] = ImageTk.PhotoImage(dark_img)
         return self._bg_cache[key]
 
+    def _clean_dark_bg(self, img: Image.Image) -> Image.Image:
+        """Мягко удаляет тёмную подложку (#232738 / чёрный) без рваных пикселей."""
+        img = img.convert("RGBA")
+        pixels = img.getdata()
+        new_pixels = []
+        for r, g, b, a in pixels:
+            if a == 0:
+                new_pixels.append((r, g, b, 0))
+                continue
+            dist_card = abs(r - 35) + abs(g - 39) + abs(b - 56)
+            dist_black = r + g + b
+            if dist_card < 36 or dist_black < 45:
+                new_pixels.append((r, g, b, 0))
+            elif dist_card < 54 or dist_black < 65:
+                # Плавное сглаживание границы контура
+                new_pixels.append((r, g, b, int(a * 0.45)))
+            else:
+                new_pixels.append((r, g, b, a))
+        img.putdata(new_pixels)
+        return img
+
     def get_icon(self, icon_name: str | None, size: int = 84):
         path = self._find_file(ITEMS_DIR, icon_name)
         if not path:
@@ -64,20 +85,47 @@ class AssetLoader:
         key = (path, size)
         if key not in self._icon_cache:
             img = Image.open(path).convert("RGBA")
-            # Автоматически делаем тёмный фон (#232738 или чёрный) прозрачным
-            pixels = img.getdata()
-            new_pixels = []
-            for r, g, b, a in pixels:
-                # Проверяем близость к #232738 (35, 39, 56) или чисто чёрному
-                if (abs(r - 35) < 18 and abs(g - 39) < 18 and abs(b - 56) < 18) or (r < 22 and g < 22 and b < 28):
-                    new_pixels.append((r, g, b, 0))
-                else:
-                    new_pixels.append((r, g, b, a))
-            img.putdata(new_pixels)
-            img = img.resize((size, size), Image.Resampling.LANCZOS)
+            base = os.path.basename(path)
+            is_numbered = "_" in base and base.split("_")[0].isdigit()
+            if is_numbered:
+                img = self._clean_dark_bg(img)
+                img.thumbnail((size, size), Image.Resampling.LANCZOS)
+                img = img.filter(ImageFilter.UnsharpMask(radius=1.0, percent=115, threshold=2))
+            else:
+                img.thumbnail((size - 12, size - 12), Image.Resampling.LANCZOS)
+                img = img.filter(ImageFilter.UnsharpMask(radius=1.0, percent=115, threshold=2))
+                # Мягкая круглая подсветка позади тёмных Ч/Б артов оружия
+                backdrop = Image.new("RGBA", (size, size), (201, 206, 217, 255))
+                px = backdrop.load()
+                cx = cy = size / 2.0
+                max_r = size * 0.68
+                for y in range(size):
+                    for x in range(size):
+                        t = min(1.0, (((x - cx) ** 2 + (y - cy) ** 2) ** 0.5) / max_r)
+                        r = int(238 - t * (238 - 142))
+                        g = int(241 - t * (241 - 148))
+                        b = int(247 - t * (247 - 166))
+                        px[x, y] = (r, g, b, 255)
+                ox = (size - img.width) // 2
+                oy = (size - img.height) // 2
+                backdrop.alpha_composite(img, (ox, oy))
+                img = backdrop
             self._icon_cache[key] = ImageTk.PhotoImage(img)
         return self._icon_cache[key]
 
+
+    def get_character_portrait(self, char_id: str, width: int, height: int):
+        """Загружает портрет героя с сохранением пропорций и без вырезания тёмных линий."""
+        path = self._find_file(CHARS_DIR, char_id)
+        if not path:
+            return None
+        key = ("char", path, width, height)
+        if key not in self._icon_cache:
+            img = Image.open(path).convert("RGBA")
+            img.thumbnail((width, height), Image.Resampling.LANCZOS)
+            img = img.filter(ImageFilter.UnsharpMask(radius=1.0, percent=110, threshold=2))
+            self._icon_cache[key] = ImageTk.PhotoImage(img)
+        return self._icon_cache[key]
 
 class ToolTip:
     """Всплывающее описание при наведении курсора на слот рюкзака."""
